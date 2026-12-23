@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แจ้ง Punch List</title>
+<style>
+  :root{
+    --brand:#14436e; --blue:#2c5fd0; --bg:#eef1f8; --card:#fff; --field:#f1f3f9;
+    --text:#1c2333; --muted:#5d6577; --border:#dde2ee;
+    --open:#b93232; --open-bg:#fdeceb; --doing:#8a5a00; --doing-bg:#fff4e0; --done:#187a43; --done-bg:#e7f7ec;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid #8fb0ff;outline-offset:2px}
+
+  header{background:var(--brand);color:#fff;position:sticky;top:0;z-index:5}
+  .bar{max-width:1240px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .bar h1{font-size:17px;margin:0;flex:1;line-height:1.3}
+  .bar h1 small{display:block;font-size:12px;font-weight:400;opacity:.8}
+  .icon-btn{width:44px;height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
+  .icon-btn svg{width:20px;height:20px}
+  .spin svg{animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  main{max-width:1240px;margin:0 auto;padding:14px 16px 104px}
+  .narrow{max-width:620px;margin:0 auto}
+  .note{background:var(--doing-bg);border:1px solid #f0d08a;color:#6f4800;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+  .note button{margin-top:8px;width:100%}
+
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .tile{background:var(--card);border:2px solid var(--border);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
+  .tile b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .tile span{font-size:12px;color:var(--muted);display:block;line-height:1.35}
+  .tile[aria-pressed=true]{border-color:var(--brand);background:#e6eef7}
+  .tile.s0 b{color:var(--open)} .tile.s1 b{color:var(--doing)} .tile.s2 b{color:var(--done)}
+
+  .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  input:not([type=file]),select,textarea{width:100%;background:var(--field);border:1px solid #c9d0e0;border-radius:10px;padding:10px 12px;font-size:16px;min-height:46px}
+  .filters input,.filters select{background:#fff}
+  textarea{min-height:84px;resize:vertical}
+
+  .badge{display:inline-block;font-size:12.5px;font-weight:700;border-radius:20px;padding:3px 10px;white-space:nowrap}
+  .b0{background:var(--open-bg);color:var(--open)} .b1{background:var(--doing-bg);color:var(--doing)} .b2{background:var(--done-bg);color:var(--done)}
+
+  .item{display:flex;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:8px}
+  .item .thumb{width:76px;height:76px;flex:none}
+  .item .body{flex:1;min-width:0}
+  .item .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .item .prob{font-weight:700;font-size:15px;margin:3px 0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .item .sub{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+  .thumb{border-radius:8px;background:var(--field);object-fit:cover;display:grid;place-items:center;font-size:11.5px;color:var(--muted);text-align:center}
+
+  .tablewrap{display:none;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th{background:#e6eef7;text-align:left;font-size:13px;padding:10px;white-space:nowrap}
+  td{padding:8px 10px;border-top:1px solid var(--border);vertical-align:middle;overflow-wrap:anywhere}
+  td.nw{white-space:nowrap}
+  tbody tr{cursor:pointer} tbody tr:hover{background:#f6f8fd}
+  td .thumb{width:64px;height:48px}
+  .pair{display:flex;gap:4px}
+  .link{background:none;border:0;padding:0;text-align:left;font-weight:700;color:var(--blue)}
+  @media(min-width:900px){ .tablewrap{display:block} #cards{display:none} .tile{padding:12px} .tile span{font-size:14px} .tile b{font-size:28px} }
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:12px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .field{margin-bottom:16px}
+  .field>label,.lab{display:block;font-weight:700;font-size:14.5px;margin-bottom:5px}
+  .req{color:var(--open)}
+  .hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+  dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+  dt{color:var(--muted)} dd{margin:0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+
+  .photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .shot{border:1px dashed #b9c2d6;border-radius:12px;padding:8px;background:#fafbfe;min-width:0}
+  .shot .frame{aspect-ratio:4/3;border-radius:8px;background:var(--field);display:grid;place-items:center;color:var(--muted);font-size:13px;overflow:hidden;margin-bottom:8px;text-align:center}
+  .shot img{width:100%;height:100%;object-fit:cover;display:block}
+  .shot .t{font-size:13px;font-weight:700;margin-bottom:6px}
+  .shot button{width:100%;min-height:44px;border-radius:9px;border:1px solid #c9d0e0;background:#fff;font-size:14px;font-weight:700;margin-top:6px;padding:6px}
+  .shot button.cam{background:var(--brand);border-color:var(--brand);color:#fff}
+
+  .seg{display:grid;gap:8px}
+  .seg label{display:flex;align-items:center;gap:10px;border:2px solid var(--border);border-radius:11px;padding:10px 12px;min-height:48px;font-weight:700;cursor:pointer}
+  .seg input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--brand)}
+  .seg label:has(:checked){border-color:var(--brand);background:#e6eef7}
+
+  .btn{border:1px solid #c9d0e0;background:#fff;border-radius:11px;min-height:48px;padding:10px 16px;font-weight:700}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;width:100%;font-size:16px}
+  .btn:disabled{opacity:.55;cursor:default}
+  .msg{border-radius:10px;padding:10px 12px;font-size:14.5px;margin-bottom:12px}
+  .msg.err{background:var(--open-bg);color:var(--open)} .msg.load{background:var(--field);color:var(--muted)}
+  .empty{text-align:center;color:var(--muted);padding:40px 12px}
+  #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--done);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;z-index:20;max-width:90vw}
+
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);z-index:10;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  nav div{max-width:620px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  nav button{border:0;background:none;border-radius:10px;min-height:50px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+  nav svg{width:21px;height:21px}
+  nav button[aria-current=page]{background:#e6eef7;color:var(--brand)}
+  @media(prefers-reduced-motion:reduce){.spin svg{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>แจ้ง Punch List<small>แจ้งปัญหาหน้างาน และติดตามการแก้ไข</small></h1>
+  <button class="icon-btn" id="btnRefresh" aria-label="รีเฟรชข้อมูล">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</div></header>
+
+<main>
+  <div class="note narrow" id="setupNote" hidden>
+    ยังไม่ได้เชื่อมกับ Google Sheet — ใส่ <b>webAppUrl</b> ในส่วน CONFIG ของไฟล์นี้ (ดูคู่มือติดตั้ง.md ข้อ 4)
+    <button class="btn" id="btnDemo">ลองใช้ด้วยข้อมูลตัวอย่าง</button>
+  </div>
+  <div class="note" id="demoNote" hidden>โหมดทดลอง: ข้อมูลไม่ถูกบันทึกจริง และจะหายเมื่อรีเฟรชหน้าเว็บ</div>
+
+  <!-- หน้ารวม -->
+  <section id="v-list">
+    <div class="tiles" id="tiles"></div>
+    <div class="filters">
+      <select id="fltArea" aria-label="กรองตามพื้นที่"></select>
+      <input id="fltText" type="search" placeholder="ค้นหาปัญหา / ชื่อ / ลำดับที่" aria-label="ค้นหา">
+    </div>
+    <div id="listMsg" class="empty" role="status"></div>
+    <div id="cards"></div>
+    <div class="tablewrap" id="tableWrap"><table>
+      <thead><tr><th>ลำดับที่</th><th>วันที่ตรวจพบ</th><th>รายการปัญหา</th><th>พื้นที่บริเวณ</th><th>ผู้ตรวจ</th><th>รูปภาพหน้างาน</th><th>สถานะ</th><th>รูปหลังแก้ไข</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </section>
+
+  <!-- หน้าแจ้ง -->
+  <section id="v-form" class="narrow" hidden>
+    <form class="card" id="newForm" novalidate>
+      <h2>แจ้ง Punch List ใหม่</h2>
+      <div class="field"><label for="nDate">วันที่ตรวจพบ <span class="req">*</span></label>
+        <input type="date" id="nDate"><p class="hint" id="nDateTh"></p></div>
+      <div class="field"><label for="nProblem">รายการปัญหา <span class="req">*</span></label>
+        <textarea id="nProblem" maxlength="1000" placeholder="เช่น ใต้ตู้ DCS ไม่มี Support เข้าไป service"></textarea></div>
+      <div class="field"><label for="nArea">พื้นที่บริเวณ <span class="req">*</span></label>
+        <input id="nArea" list="areaList" maxlength="200" autocomplete="off" placeholder="เช่น ห้อง Control หม้อเคี่ยว">
+        <datalist id="areaList"></datalist><p class="hint">พิมพ์ใหม่ หรือเลือกพื้นที่ที่เคยแจ้งไว้</p></div>
+      <div class="field"><label for="nInspector">ผู้ตรวจ <span class="req">*</span></label>
+        <input id="nInspector" maxlength="100" placeholder="ชื่อผู้ตรวจ"></div>
+      <div class="field"><span class="lab">รูปภาพหน้างาน <span id="nPhotoReq" class="req">*</span></span>
+        <div class="photos"><div class="shot" id="s-before1"></div><div class="shot" id="s-before2"></div></div></div>
+      <div id="nMsg" class="msg" role="alert" hidden></div>
+      <button class="btn primary" id="nSubmit">บันทึก Punch List</button>
+    </form>
+  </section>
+
+  <!-- หน้ารายละเอียด + อัปเดต -->
+  <section id="v-detail" class="narrow" hidden>
+    <button class="btn" id="btnBack" style="margin-bottom:12px">← กลับไปหน้ารวม</button>
+    <div class="card"><h2 id="dTitle"></h2><dl id="dInfo"></dl>
+      <div class="lab" style="margin-top:16px">รูปภาพหน้างาน (ก่อนแก้ไข)</div><div class="photos" id="dBefore"></div></div>
+    <form class="card" id="updForm" novalidate>
+      <h2>อัปเดตการแก้ไข</h2>
+      <div class="field"><span class="lab">รูปหลังแก้ไข <span class="req" id="uPhotoReq">*</span></span>
+        <div class="photos"><div class="shot" id="s-after1"></div><div class="shot" id="s-after2"></div></div></div>
+      <div class="field"><span class="lab" id="stLab">สถานะ <span class="req">*</span></span><div class="seg" id="uStatus" role="radiogroup" aria-labelledby="stLab"></div></div>
+      <div class="field" id="uDateWrap"><label for="uDate">วันที่แก้ไขเสร็จ <span class="req">*</span></label>
+        <input type="date" id="uDate"><p class="hint" id="uDateTh"></p></div>
+      <div class="field"><label for="uBy">ผู้แก้ไข / ผู้อัปเดต <span class="req">*</span></label><input id="uBy" maxlength="100" placeholder="ชื่อผู้แก้ไข"></div>
+      <div class="field"><label for="uNote">รายละเอียดการแก้ไข</label><textarea id="uNote" maxlength="1000" placeholder="เช่น ติดตั้ง Support ใต้ตู้ DCS เรียบร้อย"></textarea></div>
+      <div id="uMsg" class="msg" role="alert" hidden></div>
+      <button type="button" class="btn" id="uReload" style="width:100%;margin-bottom:10px" hidden>โหลดข้อมูลล่าสุด</button>
+      <button class="btn primary" id="uSubmit">บันทึกการอัปเดต</button>
+    </form>
+  </section>
+</main>
+
+<div id="toast" role="status" hidden></div>
+<nav><div>
+  <button id="nav-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Punch List ทั้งหมด</button>
+  <button id="nav-form"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>แจ้งรายการใหม่</button>
+</div></nav>
+
+<script>
+/* ===== CONFIG — แก้ก่อนใช้งานจริง ===== */
+const CONFIG = {
+  webAppUrl: 'https://script.google.com/macros/s/AKfycbwKv7IexYN3WRlG68IW_4Q3bOerTZQkRlHFHsBg_U_tcLH_WqEml6b1SKLaME-W9_TlvQ/exec',            // วาง URL ของ Web App ที่ลงท้ายด้วย /exec
+  token: 'CMmVgcqFxCk3UU0V3uDofSlv',       // ต้องตรงกับ TOKEN ใน Code.gs
+  requireBeforePhoto: true  // true = ต้องมีรูปหน้างานอย่างน้อย 1 รูปตอนแจ้ง / false = ไม่บังคับ
+};
+const STATUS = ['รอแก้ไข', 'กำลังดำเนินการ', 'แก้ไขแล้ว']; // ต้องตรงกับ Code.gs
+const DONE = STATUS[2];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const thDate = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${+p[0] + 543}` : ''; };
+const thLong = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${+p[2]} ${MONTHS[p[1] - 1]} ${+p[0] + 543}` : ''; };
+const thTime = v => { const d = new Date(v); return v && !isNaN(d) ? d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : ''; };
+const rowDate = r => thDate(r.date) || r.dateText || '-';
+const badge = s => `<span class="badge b${STATUS.indexOf(s)}">${esc(s)}</span>`;
+const remember = { get(k){ try { return localStorage.getItem('punch_' + k) || ''; } catch (e) { return ''; } },
+                   set(k, v){ try { localStorage.setItem('punch_' + k, v); } catch (e) {} } };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+
+let rows = [], loaded = false, cur = null, filter = '', requestId = newId(), view = 'list', loadSeq = 0;
+
+/* ===== เชื่อมต่อ Google Apps Script ===== */
+const DEMO = { on: false, rows: [] };
+const ready = () => DEMO.on || /^https:\/\//.test(CONFIG.webAppUrl);
+async function apiGet(){
+  if (DEMO.on) return demoApi({ mode: 'list' });
+  const u = new URL(CONFIG.webAppUrl);
+  u.searchParams.set('token', CONFIG.token);
+  u.searchParams.set('_', Date.now());
+  return (await fetch(u, { cache: 'no-store' })).json();
+}
+async function apiPost(body){
+  if (DEMO.on) return demoApi(body);
+  // text/plain เลี่ยง CORS preflight ของ Apps Script
+  return (await fetch(CONFIG.webAppUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ token: CONFIG.token }, body)) })).json();
+}
+
+/* ===== หน้ารวม ===== */
+async function load(){
+  if (!ready()) { $('listMsg').hidden = false; $('listMsg').textContent = 'ยังไม่มีข้อมูล'; renderTiles(); renderAreas(); $('tableWrap').hidden = true; return false; }
+  const seq = ++loadSeq;
+  $('btnRefresh').classList.add('spin');
+  if (!loaded) { $('listMsg').hidden = false; $('listMsg').textContent = 'กำลังโหลด...'; $('tableWrap').hidden = true; }
+  let err = '';
+  try {
+    const d = await apiGet();
+    if (seq !== loadSeq) return false;
+    if (d.result === 'success') { rows = d.rows.slice().reverse(); loaded = true; render(); }
+    else err = 'โหลดข้อมูลไม่สำเร็จ: ' + (d.message || '');
+  } catch (e) { err = 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดรีเฟรช'; }
+  if (seq === loadSeq) $('btnRefresh').classList.remove('spin');
+  if (err && seq === loadSeq) { $('listMsg').hidden = false; $('listMsg').textContent = err; }
+  return !err;
+}
+function renderTiles(){
+  const n = s => rows.filter(r => r.status === s).length;
+  $('tiles').innerHTML = [['', 'ทั้งหมด', rows.length, '']].concat(STATUS.map((s, i) => [s, s, n(s), 's' + i]))
+    .map(t => `<button class="tile ${t[3]}" data-s="${esc(t[0])}" aria-pressed="${filter === t[0]}"><b>${t[2]}</b><span>${esc(t[1])}</span></button>`).join('');
+}
+function renderAreas(){
+  const areas = [...new Set(rows.map(r => r.area).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+  const keep = $('fltArea').value;
+  $('fltArea').innerHTML = '<option value="">ทุกพื้นที่</option>' + areas.map(a => `<option>${esc(a)}</option>`).join('');
+  if (areas.includes(keep)) $('fltArea').value = keep;
+  $('areaList').innerHTML = areas.map(a => `<option value="${esc(a)}"></option>`).join('');
+}
+const thumb = p => p.url ? `<img class="thumb" src="${esc(p.url)}" alt="" loading="lazy">` : '<div class="thumb">ไม่มีรูป</div>';
+const thumbs = list => { const has = list.filter(p => p.url); return has.length ? `<div class="pair">${has.map(thumb).join('')}</div>` : '<span class="hint">-</span>'; };
+function render(){
+  renderTiles(); renderAreas();
+  const area = $('fltArea').value, q = $('fltText').value.trim().toLowerCase();
+  const show = rows.filter(r => (!filter || r.status === filter) && (!area || r.area === area) &&
+    (!q || [r.id, r.problem, r.area, r.inspector, r.fixedBy, r.fixNote].join(' ').toLowerCase().includes(q)));
+  $('listMsg').hidden = !!show.length;
+  $('listMsg').textContent = rows.length ? 'ไม่มีรายการที่ตรงกับตัวกรอง' : 'ยังไม่มี Punch List — กด "แจ้งรายการใหม่" เพื่อเริ่ม';
+  $('tableWrap').hidden = !show.length;
+  $('cards').innerHTML = show.map(r => `<button class="item" data-row="${r.rowIndex}">
+    ${thumb(r.status === DONE ? (r.after.find(p => p.url) || r.before[0]) : (r.before.find(p => p.url) || r.before[0]))}
+    <span class="body"><span class="top"><span>#${esc(r.id || '-')} · ${esc(rowDate(r))}</span>${badge(r.status)}</span>
+    <span class="prob">${esc(r.problem)}</span><span class="sub">${esc(r.area || '-')} · ผู้ตรวจ ${esc(r.inspector || '-')}</span></span></button>`).join('');
+  $('tbody').innerHTML = show.map(r => `<tr data-row="${r.rowIndex}"><td>${esc(r.id)}</td><td class="nw">${esc(rowDate(r))}</td>
+    <td><button class="link">${esc(r.problem)}</button></td><td>${esc(r.area)}</td><td>${esc(r.inspector)}</td>
+    <td>${thumbs(r.before)}</td><td>${badge(r.status)}</td><td>${thumbs(r.after)}</td></tr>`).join('');
+}
+function openFrom(e){ const el = e.target.closest('[data-row]'); if (el) openDetail(rows.find(r => r.rowIndex === +el.dataset.row)); }
+
+/* ===== ช่องรูปภาพ (ถ่ายด้วยกล้องมือถือ หรือเลือกจากคลังภาพ) ===== */
+const shots = {};
+let processing = 0;
+function setupShot(key, title){
+  shots[key] = { title, data: '', old: null, seq: 0 };
+  drawShot(key);
+  $('s-' + key).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'clear') { shots[key].seq++; shots[key].data = ''; drawShot(key); }
+    else $('s-' + key).querySelector(`input[data-src=${b.dataset.act}]`).click();
+  });
+  $('s-' + key).addEventListener('change', e => { if (e.target.files && e.target.files[0]) takeFile(key, e.target.files[0]); });
+}
+function drawShot(key, note){
+  const s = shots[key], src = s.data || (s.old && s.old.url);
+  $('s-' + key).innerHTML = `<div class="t">${esc(s.title)}${!s.data && src ? ' (รูปเดิม)' : ''}</div>
+    <div class="frame">${note ? esc(note) : src ? `<img src="${esc(src)}" alt="${esc(s.title)}">` : 'ยังไม่มีรูป'}</div>
+    <input type="file" accept="image/*" capture="environment" data-src="cam" hidden><input type="file" accept="image/*" data-src="lib" hidden>
+    <button type="button" class="cam" data-act="cam">${src ? 'ถ่ายใหม่' : 'ถ่ายรูป'}</button>
+    <button type="button" data-act="lib">เลือกจากคลังภาพ</button>
+    ${s.data ? `<button type="button" data-act="clear">${s.old && s.old.url ? 'ใช้รูปเดิม' : 'ลบรูปนี้'}</button>` : ''}`;
+}
+async function takeFile(key, file){
+  const s = shots[key], seq = ++s.seq;
+  processing++; drawShot(key, 'กำลังเตรียมรูป...');
+  const url = URL.createObjectURL(file);
+  let note = '';
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)); // ย่อรูปให้ส่งเร็วบนเน็ตมือถือ
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    if (seq === s.seq) s.data = c.toDataURL('image/jpeg', 0.75);
+  } catch (e) { note = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปอื่น'; }
+  URL.revokeObjectURL(url); processing--;
+  if (seq === s.seq) drawShot(key, note);
+}
+function resetShot(key, old){ const s = shots[key]; s.seq++; s.data = ''; s.old = old || null; drawShot(key); }
+
+/* ===== แจ้งรายการใหม่ ===== */
+function msg(id, type, text){ const el = $(id); el.hidden = !text; el.className = 'msg ' + type; el.textContent = text || ''; }
+function toast(t){ const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3500); }
+function resetNew(){
+  $('nDate').value = today(); $('nDateTh').textContent = thLong(today());
+  $('nProblem').value = ''; $('nArea').value = ''; $('nInspector').value = remember.get('inspector');
+  resetShot('before1'); resetShot('before2'); msg('nMsg'); requestId = newId();
+}
+async function submitNew(e){
+  e.preventDefault();
+  const b = { mode: 'create', requestId, date: $('nDate').value, problem: $('nProblem').value.trim(), area: $('nArea').value.trim(),
+    inspector: $('nInspector').value.trim(), before1: shots.before1.data, before2: shots.before2.data };
+  const bad = !b.date ? 'กรุณาเลือกวันที่ตรวจพบ' : b.date > today() ? 'วันที่ตรวจพบต้องไม่เกินวันนี้' : !b.problem ? 'กรุณากรอกรายการปัญหา'
+    : !b.area ? 'กรุณากรอกพื้นที่บริเวณ' : !b.inspector ? 'กรุณากรอกชื่อผู้ตรวจ' : processing ? 'กำลังเตรียมรูป กรุณารอสักครู่'
+    : CONFIG.requireBeforePhoto && !b.before1 && !b.before2 ? 'กรุณาถ่ายรูปหน้างานอย่างน้อย 1 รูป' : !ready() ? 'ยังไม่ได้เชื่อมกับ Google Sheet' : '';
+  if (bad) return msg('nMsg', 'err', bad);
+  const d = await send('nMsg', $('nSubmit'), b);
+  if (!d) return;
+  remember.set('inspector', b.inspector);
+  resetNew(); filter = ''; $('fltArea').value = ''; $('fltText').value = '';
+  show('list'); toast('บันทึกแล้ว — ลำดับที่ ' + d.id); load();
+}
+async function send(msgId, btn, body){
+  btn.disabled = true; msg(msgId, 'load', 'กำลังบันทึก...');
+  try {
+    const d = await apiPost(body);
+    if (d.result === 'success') { msg(msgId); return d; }
+    msg(msgId, 'err', d.message || 'บันทึกไม่สำเร็จ');
+    if (d.stale) $('uReload').hidden = false;
+  } catch (e) { msg(msgId, 'err', 'เชื่อมต่อไม่สำเร็จ ข้อมูลที่กรอกยังอยู่ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดบันทึกอีกครั้ง'); }
+  finally { btn.disabled = false; }
+  return null;
+}
+
+/* ===== รายละเอียด + อัปเดตสถานะ ===== */
+function openDetail(r){
+  if (!r) return;
+  cur = r;
+  $('dTitle').innerHTML = `ลำดับที่ ${esc(r.id || '-')} ${badge(r.status)}`;
+  const info = [['วันที่ตรวจพบ', rowDate(r)], ['รายการปัญหา', r.problem], ['พื้นที่บริเวณ', r.area], ['ผู้ตรวจ', r.inspector]];
+  if (r.fixedDate) info.push(['วันที่แก้ไขเสร็จ', thDate(r.fixedDate)]);
+  if (r.fixedBy) info.push(['อัปเดตล่าสุด', r.fixedBy + (thTime(r.updatedAt) ? ' · ' + thTime(r.updatedAt) : '')]);
+  $('dInfo').innerHTML = info.map(f => `<dt>${esc(f[0])}</dt><dd>${esc(f[1] || '-')}</dd>`).join('');
+  const has = r.before.filter(p => p.link || p.url);
+  $('dBefore').innerHTML = has.length ? has.map((p, i) => `<a class="shot" href="${esc(p.link || p.url)}" target="_blank" rel="noopener"><div class="frame" style="margin:0">${p.url ? `<img src="${esc(p.url)}" alt="รูปภาพหน้างาน ${i + 1}">` : 'เปิดรูป'}</div></a>`).join('') : '<p class="hint">ไม่มีรูป</p>';
+  resetShot('after1', r.after[0]); resetShot('after2', r.after[1]);
+  $('uStatus').innerHTML = STATUS.map(s => `<label><input type="radio" name="st" value="${esc(s)}"${s === r.status ? ' checked' : ''}>${esc(s)}</label>`).join('');
+  $('uDate').value = r.fixedDate || today(); $('uDateTh').textContent = thLong($('uDate').value);
+  $('uBy').value = r.fixedBy || remember.get('fixer'); $('uNote').value = r.fixNote;
+  msg('uMsg'); $('uReload').hidden = true; syncStatus();
+  show('detail');
+}
+const picked = () => document.querySelector('input[name=st]:checked').value;
+function syncStatus(){ const d = picked() === DONE; $('uDateWrap').hidden = !d; $('uPhotoReq').hidden = !d; }
+async function submitUpdate(e){
+  e.preventDefault();
+  const r = cur;
+  const b = { mode: 'update', rowIndex: r.rowIndex, id: r.id, problem: r.problem, updatedAt: r.updatedAt, prevStatus: r.status,
+    status: picked(), after1: shots.after1.data, after2: shots.after2.data, fixedBy: $('uBy').value.trim(), fixNote: $('uNote').value.trim(), fixedDate: $('uDate').value };
+  const done = b.status === DONE;
+  const bad = processing ? 'กำลังเตรียมรูป กรุณารอสักครู่'
+    : done && !b.after1 && !b.after2 && !r.after.some(p => p.link || p.url) ? 'กรุณาแนบรูปหลังแก้ไขอย่างน้อย 1 รูป ก่อนเปลี่ยนเป็น "แก้ไขแล้ว"'
+    : done && !b.fixedDate ? 'กรุณาเลือกวันที่แก้ไขเสร็จ' : done && b.fixedDate > today() ? 'วันที่แก้ไขเสร็จต้องไม่เกินวันนี้'
+    : done && r.date && b.fixedDate < r.date ? 'วันที่แก้ไขเสร็จต้องไม่ก่อนวันที่ตรวจพบ' : !b.fixedBy ? 'กรุณากรอกชื่อผู้แก้ไข / ผู้อัปเดต' : '';
+  if (bad) return msg('uMsg', 'err', bad);
+  if (!await send('uMsg', $('uSubmit'), b)) return;
+  remember.set('fixer', b.fixedBy);
+  toast(`ลำดับที่ ${r.id}: ${b.status}`);
+  if (cur === r && view === 'detail') show('list');
+  load();
+}
+async function reloadDetail(){
+  const r = cur;
+  if (!await load()) return msg('uMsg', 'err', 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่');
+  const f = rows.find(x => x.id === r.id && x.problem === r.problem);
+  f ? openDetail(f) : show('list');
+}
+
+/* ===== สลับหน้า ===== */
+let listScroll = 0;
+function show(name){
+  if (view === 'list') listScroll = scrollY;
+  view = name;
+  ['list', 'form', 'detail'].forEach(v => { $('v-' + v).hidden = v !== name; });
+  ['list', 'form'].forEach(v => { const on = v === name || (v === 'list' && name === 'detail'); on ? $('nav-' + v).setAttribute('aria-current', 'page') : $('nav-' + v).removeAttribute('aria-current'); });
+  scrollTo(0, name === 'list' ? listScroll : 0);
+}
+
+/* ===== ข้อมูลตัวอย่างสำหรับโหมดทดลอง ===== */
+function startDemo(){
+  const pic = (t, c) => ({ link: '', url: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="${c}"/><text x="200" y="160" font-size="30" text-anchor="middle" fill="#fff" font-family="sans-serif">${t}</text></svg>`) });
+  const no = { link: '', url: '' }, t = today(), base = { dateText: '', fixedBy: '', fixNote: '', fixedDate: '', updatedAt: '' };
+  DEMO.on = true;
+  DEMO.rows = [
+    { ...base, rowIndex: 2, id: '1', date: t, problem: 'พบว่าใต้ตู้ DCS ไม่มี Support เข้าไป service', area: 'ห้อง Control หม้อเคี่ยว', inspector: 'อำพร', before: [pic('ก่อนแก้ไข', '#8a4b4b'), no], status: STATUS[0], after: [no, no] },
+    { ...base, rowIndex: 3, id: '2', date: t, problem: 'ฝาครอบรางสายไฟหลุด (ตัวอย่าง)', area: 'พื้นที่ตัวอย่าง A', inspector: 'ผู้ตรวจตัวอย่าง', before: [pic('ก่อนแก้ไข', '#8a4b4b'), pic('มุมที่ 2', '#7a5a3a')], status: STATUS[1], after: [no, no], fixedBy: 'ช่างตัวอย่าง', fixNote: 'รอฝาครอบใหม่' },
+    { ...base, rowIndex: 4, id: '3', date: t, problem: 'ไฟแสงสว่างหน้าตู้ไม่ติด (ตัวอย่าง)', area: 'พื้นที่ตัวอย่าง B', inspector: 'ผู้ตรวจตัวอย่าง', before: [pic('ก่อนแก้ไข', '#8a4b4b'), no], status: STATUS[2], after: [pic('หลังแก้ไข', '#2f7a50'), no], fixedBy: 'ช่างตัวอย่าง', fixNote: 'เปลี่ยนหลอดแล้ว', fixedDate: t }
+  ];
+  $('setupNote').hidden = true; $('demoNote').hidden = false; load();
+}
+function demoApi(b){
+  return new Promise(ok => setTimeout(() => {
+    if (b.mode === 'list') return ok({ result: 'success', rows: JSON.parse(JSON.stringify(DEMO.rows)) });
+    const p = d => ({ link: '', url: d || '' });
+    if (b.mode === 'create') {
+      const n = DEMO.rows.length + 1;
+      DEMO.rows.push({ rowIndex: n + 1, id: String(n), date: b.date, dateText: '', problem: b.problem, area: b.area, inspector: b.inspector, before: [p(b.before1), p(b.before2)],
+        status: STATUS[0], after: [p(), p()], fixedBy: '', fixNote: '', fixedDate: '', updatedAt: '' });
+      return ok({ result: 'success', id: String(n) });
+    }
+    const r = DEMO.rows.find(x => x.rowIndex === b.rowIndex);
+    if (b.after1) r.after[0] = p(b.after1);
+    if (b.after2) r.after[1] = p(b.after2);
+    Object.assign(r, { status: b.status, fixedBy: b.fixedBy, fixNote: b.fixNote, fixedDate: b.status === DONE ? b.fixedDate : '', updatedAt: new Date().toISOString() });
+    ok({ result: 'success' });
+  }, 300));
+}
+
+/* ===== เริ่มทำงาน ===== */
+setupShot('before1', 'รูปที่ 1'); setupShot('before2', 'รูปที่ 2');
+setupShot('after1', 'รูปที่ 1'); setupShot('after2', 'รูปที่ 2');
+$('nPhotoReq').hidden = !CONFIG.requireBeforePhoto;
+$('nDate').max = $('uDate').max = today();
+$('nDate').oninput = () => { $('nDateTh').textContent = thLong($('nDate').value); };
+$('uDate').oninput = () => { $('uDateTh').textContent = thLong($('uDate').value); };
+$('nav-list').onclick = $('btnBack').onclick = () => { show('list'); load(); };
+$('nav-form').onclick = () => show('form');
+$('btnRefresh').onclick = load;
+$('btnDemo').onclick = startDemo;
+$('tiles').onclick = e => { const b = e.target.closest('.tile'); if (b) { filter = b.dataset.s; loaded ? render() : renderTiles(); } };
+$('fltArea').onchange = $('fltText').oninput = () => { if (loaded) render(); };
+$('cards').onclick = $('tbody').onclick = openFrom;
+$('newForm').onsubmit = submitNew; $('updForm').onsubmit = submitUpdate;
+$('uStatus').onchange = syncStatus; $('uReload').onclick = reloadDetail;
+// รูปใน Drive โหลดไม่ได้ (เช่น องค์กรปิดการแชร์ลิงก์) → แสดงข้อความแทนรูปเสีย
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') { const s = document.createElement('span'); s.className = e.target.className; s.textContent = 'แสดงรูปไม่ได้'; e.target.replaceWith(s); } }, true);
+resetNew(); show('list');
+if (!ready()) $('setupNote').hidden = false;
+load();
+</script>
+</body>
+</html>
