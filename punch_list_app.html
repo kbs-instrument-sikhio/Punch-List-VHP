@@ -233,7 +233,7 @@ async function load(){
   try {
     const d = await apiGet();
     if (seq !== loadSeq) return false;
-    if (d.result === 'success') { rows = d.rows.slice().reverse(); loaded = true; render(); }
+    if (d.result === 'success') { rows = d.rows.slice(); loaded = true; render(); }
     else err = 'โหลดข้อมูลไม่สำเร็จ: ' + (d.message || '');
   } catch (e) { err = 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดรีเฟรช'; }
   if (seq === loadSeq) $('btnRefresh').classList.remove('spin');
